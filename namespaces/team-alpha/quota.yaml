@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-alpha-quota
+  namespace: team-alpha
+  labels:
+    tenant: team-alpha
+    tier: standard
+spec:
+  hard:
+    # Compute
+    requests.cpu: "4"
+    limits.cpu: "8"
+    requests.memory: 8Gi
+    limits.memory: 16Gi
+
+    # Workloads
+    pods: "20"
+    replicationcontrollers: "10"
+    deployments.apps: "10"
+    statefulsets.apps: "5"
+    jobs.batch: "10"
+    cronjobs.batch: "5"
+
+    # Networking
+    services: "10"
+    services.loadbalancers: "2"
+    services.nodeports: "0"    # No NodePorts — use ingress only
+
+    # Storage
+    persistentvolumeclaims: "10"
+    requests.storage: 100Gi
+
+    # Config
+    configmaps: "20"
+    secrets: "20"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team-alpha-limitrange
+  namespace: team-alpha
+  labels:
+    tenant: team-alpha
+spec:
+  limits:
+    # Default limits applied to containers that don't specify their own
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      # Hard ceiling per container — prevents runaway single container
+      max:
+        cpu: "4"
+        memory: 8Gi
+      # Minimum — prevents zero-resource containers that bypass scheduling
+      min:
+        cpu: 10m
+        memory: 32Mi
+
+    # Pod-level ceiling (sum of all containers)
+    - type: Pod
+      max:
+        cpu: "8"
+        memory: 16Gi
+
+    # PVC size limits
+    - type: PersistentVolumeClaim
+      max:
+        storage: 20Gi
+      min:
+        storage: 1Gi

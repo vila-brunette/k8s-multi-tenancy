@@ -1,0 +1,123 @@
+# team-alpha RoleBindings
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-alpha-developers
+  namespace: team-alpha
+  labels:
+    tenant: team-alpha
+    managed-by: platform-team
+subjects:
+  # Bind to a group — add users to this group in your IdP (Okta, Azure AD, etc.)
+  - kind: Group
+    name: team-alpha-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: developer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-alpha-viewers
+  namespace: team-alpha
+  labels:
+    tenant: team-alpha
+    managed-by: platform-team
+subjects:
+  - kind: Group
+    name: team-alpha-viewers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: viewer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-alpha-ci
+  namespace: team-alpha
+  labels:
+    tenant: team-alpha
+    managed-by: platform-team
+subjects:
+  # Service account used by CI/CD pipelines (GitHub Actions, etc.)
+  - kind: ServiceAccount
+    name: ci-deployer
+    namespace: team-alpha
+roleRef:
+  kind: Role
+  name: ci-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+# team-beta RoleBindings
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-beta-developers
+  namespace: team-beta
+  labels:
+    tenant: team-beta
+    managed-by: platform-team
+subjects:
+  - kind: Group
+    name: team-beta-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: developer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-beta-ci
+  namespace: team-beta
+  labels:
+    tenant: team-beta
+    managed-by: platform-team
+subjects:
+  - kind: ServiceAccount
+    name: ci-deployer
+    namespace: team-beta
+roleRef:
+  kind: Role
+  name: ci-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+# team-gamma RoleBindings
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-gamma-developers
+  namespace: team-gamma
+  labels:
+    tenant: team-gamma
+    managed-by: platform-team
+subjects:
+  - kind: Group
+    name: team-gamma-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: developer
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-gamma-ci
+  namespace: team-gamma
+  labels:
+    tenant: team-gamma
+    managed-by: platform-team
+subjects:
+  - kind: ServiceAccount
+    name: ci-deployer
+    namespace: team-gamma
+roleRef:
+  kind: Role
+  name: ci-deployer
+  apiGroup: rbac.authorization.k8s.io

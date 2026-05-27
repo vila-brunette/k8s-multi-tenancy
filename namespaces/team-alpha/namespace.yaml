@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-alpha
+  labels:
+    # Pod Security Admission — enforce baseline security profile
+    # baseline: blocks privileged pods, hostPID, hostNetwork
+    # restricted: additionally requires non-root, drop ALL caps, readOnlyRootFilesystem
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.29
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.29
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.29
+
+    # Metadata labels for policy targeting
+    tenant: team-alpha
+    tier: standard
+    managed-by: platform-team
+
+  annotations:
+    platform.io/team-email: "team-alpha@example.com"
+    platform.io/slack-channel: "#team-alpha-alerts"
+    platform.io/quota-tier: "standard"
+    platform.io/onboarded: "2024-01-15"

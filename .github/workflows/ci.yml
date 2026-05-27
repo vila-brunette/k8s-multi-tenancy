@@ -1,0 +1,153 @@
+name: Multi-Tenancy CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    name: Validate Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          curl -sL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz \
+            | tar xz && sudo mv kubeconform /usr/local/bin/
+          curl -sL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.3.0/kustomize_v5.3.0_linux_amd64.tar.gz \
+            | tar xz && sudo mv kustomize /usr/local/bin/
+
+      - name: Validate all namespace manifests
+        run: |
+          for ns in namespaces/*/; do
+            echo "==> Validating $ns"
+            kustomize build "$ns" | kubeconform \
+              -strict \
+              -ignore-missing-schemas \
+              -kubernetes-version 1.29.0 \
+              -summary
+          done
+
+      - name: Validate RBAC manifests
+        run: |
+          kubeconform \
+            -strict \
+            -ignore-missing-schemas \
+            -kubernetes-version 1.29.0 \
+            -summary \
+            rbac/roles/*.yaml \
+            rbac/clusterroles/*.yaml \
+            rbac/rolebindings/*.yaml
+
+      - name: Check all namespaces have PSA labels
+        run: |
+          python3 - <<'PYEOF'
+          import yaml, os, sys
+
+          errors = []
+          required_labels = [
+            "pod-security.kubernetes.io/enforce",
+            "pod-security.kubernetes.io/warn",
+            "pod-security.kubernetes.io/audit",
+          ]
+          for team in os.listdir("namespaces"):
+              ns_file = f"namespaces/{team}/namespace.yaml"
+              if not os.path.exists(ns_file):
+                  continue
+              with open(ns_file) as f:
+                  for doc in yaml.safe_load_all(f):
+                      if isinstance(doc, dict) and doc.get("kind") == "Namespace":
+                          labels = doc.get("metadata", {}).get("labels", {})
+                          for label in required_labels:
+                              if label not in labels:
+                                  errors.append(f"{team}: missing label '{label}'")
+
+          if errors:
+              for e in errors:
+                  print(f"ERROR: {e}")
+              sys.exit(1)
+          print("OK: All namespaces have required PSA labels")
+          PYEOF
+
+      - name: Check all namespaces have ResourceQuota
+        run: |
+          python3 - <<'PYEOF'
+          import yaml, os, sys
+
+          errors = []
+          for team in os.listdir("namespaces"):
+              quota_file = f"namespaces/{team}/quota.yaml"
+              ns_file = f"namespaces/{team}/namespace.yaml"
+              # Check if quota is in namespace.yaml (combined) or quota.yaml
+              has_quota = False
+              for fname in [quota_file, ns_file]:
+                  if os.path.exists(fname):
+                      with open(fname) as f:
+                          for doc in yaml.safe_load_all(f):
+                              if isinstance(doc, dict) and doc.get("kind") == "ResourceQuota":
+                                  has_quota = True
+              if not has_quota:
+                  errors.append(f"{team}: missing ResourceQuota")
+
+          if errors:
+              for e in errors:
+                  print(f"ERROR: {e}")
+              sys.exit(1)
+          print("OK: All namespaces have ResourceQuota")
+          PYEOF
+
+      - name: Check all namespaces have NetworkPolicy
+        run: |
+          python3 - <<'PYEOF'
+          import yaml, os, sys
+
+          errors = []
+          for team in os.listdir("namespaces"):
+              np_file = f"namespaces/{team}/network-policy.yaml"
+              if not os.path.exists(np_file):
+                  errors.append(f"{team}: missing network-policy.yaml")
+                  continue
+              with open(np_file) as f:
+                  docs = [d for d in yaml.safe_load_all(f) if isinstance(d, dict)]
+              deny_all = any(
+                  d.get("metadata", {}).get("name") == "default-deny-all"
+                  for d in docs
+              )
+              if not deny_all:
+                  errors.append(f"{team}: missing 'default-deny-all' NetworkPolicy")
+
+          if errors:
+              for e in errors:
+                  print(f"ERROR: {e}")
+              sys.exit(1)
+          print("OK: All namespaces have default-deny-all NetworkPolicy")
+          PYEOF
+
+      - name: Check no NodePort services are allowed in quotas
+        run: |
+          python3 - <<'PYEOF'
+          import yaml, os, sys
+
+          warnings = []
+          for team in os.listdir("namespaces"):
+              for fname in ["quota.yaml", "namespace.yaml"]:
+                  fpath = f"namespaces/{team}/{fname}"
+                  if not os.path.exists(fpath):
+                      continue
+                  with open(fpath) as f:
+                      for doc in yaml.safe_load_all(f):
+                          if isinstance(doc, dict) and doc.get("kind") == "ResourceQuota":
+                              nodeports = doc.get("spec", {}).get("hard", {}).get("services.nodeports")
+                              if nodeports != "0":
+                                  warnings.append(f"{team}: services.nodeports not set to 0 (got: {nodeports})")
+
+          for w in warnings:
+              print(f"WARN: {w}")
+          PYEOF

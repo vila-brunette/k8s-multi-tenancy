@@ -1,0 +1,65 @@
+# Platform SRE ClusterRole — full cluster access
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform-sre
+  labels:
+    managed-by: platform-team
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: platform-sre-binding
+  labels:
+    managed-by: platform-team
+subjects:
+  - kind: Group
+    name: platform-sre
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: platform-sre
+  apiGroup: rbac.authorization.k8s.io
+---
+# Cluster-wide read-only role — for audit, compliance, and on-call viewing
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-viewer
+  labels:
+    managed-by: platform-team
+  annotations:
+    description: >-
+      Read-only access to all resources cluster-wide.
+      Useful for auditors, on-call engineers from other teams,
+      and dashboards like Grafana or Lens.
+rules:
+  - apiGroups: ["", "apps", "batch", "autoscaling", "networking.k8s.io",
+                "policy", "rbac.authorization.k8s.io", "storage.k8s.io",
+                "admissionregistration.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+
+  # Explicitly deny secrets at cluster level
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: []
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-viewer-binding
+  labels:
+    managed-by: platform-team
+subjects:
+  - kind: Group
+    name: cluster-viewers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: cluster-viewer
+  apiGroup: rbac.authorization.k8s.io

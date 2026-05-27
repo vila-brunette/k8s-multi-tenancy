@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-beta
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.29
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.29
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.29
+    tenant: team-beta
+    tier: large
+    managed-by: platform-team
+  annotations:
+    platform.io/team-email: "team-beta@example.com"
+    platform.io/slack-channel: "#team-beta-alerts"
+    platform.io/quota-tier: "large"
+    platform.io/onboarded: "2024-02-01"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-beta-quota
+  namespace: team-beta
+spec:
+  hard:
+    requests.cpu: "8"
+    limits.cpu: "16"
+    requests.memory: 16Gi
+    limits.memory: 32Gi
+    pods: "40"
+    deployments.apps: "20"
+    statefulsets.apps: "10"
+    services: "20"
+    services.loadbalancers: "4"
+    services.nodeports: "0"
+    persistentvolumeclaims: "20"
+    requests.storage: 200Gi
+    configmaps: "40"
+    secrets: "40"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team-beta-limitrange
+  namespace: team-beta
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 512Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      max:
+        cpu: "8"
+        memory: 16Gi
+      min:
+        cpu: 10m
+        memory: 32Mi
+    - type: Pod
+      max:
+        cpu: "16"
+        memory: 32Gi
+    - type: PersistentVolumeClaim
+      max:
+        storage: 50Gi
+      min:
+        storage: 1Gi
